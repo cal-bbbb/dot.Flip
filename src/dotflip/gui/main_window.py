@@ -1,6 +1,7 @@
 """Batch conversion window: file list + info (left), preview (center), properties (right)."""
 from __future__ import annotations
 
+import copy
 import os
 import sys
 import threading
@@ -46,11 +47,25 @@ def _asset_dir() -> Path:
     return Path(base) / "assets" if base else Path(__file__).resolve().parents[3] / "assets"
 
 
+def app_icon() -> QIcon:
+    """The multi-size .ico plus the large PNG, so every platform finds a usable size.
+
+    Set on the QApplication as well as the window: on macOS only the application icon reaches the
+    Dock, and a missing image-format plugin for .ico would otherwise leave a blank tile.
+    """
+    icon = QIcon()
+    for name in ("DotFlip.ico", "icon.png"):
+        path = _asset_dir() / name
+        if path.exists():
+            icon.addFile(str(path))
+    return icon
+
+
 class MainWindow(QMainWindow):
     def __init__(self, files=()):
         super().__init__()
         self.setWindowTitle("dot.Flip")
-        self.setWindowIcon(QIcon(str(_asset_dir() / "DotFlip.ico")))
+        self.setWindowIcon(app_icon())
         self.setWindowFlag(Qt.FramelessWindowHint, True)
         self.resize(1600, 820)
         self.setAcceptDrops(True)
@@ -154,7 +169,10 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(box)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addWidget(panel_header("Properties", QMenu()))
+        menu = QMenu(self)
+        menu.addAction("Reset to defaults", self._reset_options)
+        menu.addAction("Apply to all files", self._apply_options_to_all)
+        lay.addWidget(panel_header("Properties", menu))
 
         self.properties_stack = QStackedWidget()
         placeholder = QLabel("Select a file to edit its settings.")
@@ -242,7 +260,10 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(box)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addWidget(panel_header("Output", QMenu()))
+        menu = QMenu(self)
+        menu.addAction("Choose folder...", self.pick_out)
+        menu.addAction("Use source folder", lambda: self.out_dir.setText(""))
+        lay.addWidget(panel_header("Output", menu))
 
         body = QWidget()
         f = QFormLayout(body)
@@ -325,6 +346,21 @@ class MainWindow(QMainWindow):
             return
         for f in self._effective_selection():
             setattr(self.file_options[f], attr, value)
+
+    def _reset_options(self) -> None:
+        for f in self._effective_selection():
+            self.file_options[f] = self._default_options()
+        self._sync_properties()
+
+    def _apply_options_to_all(self) -> None:
+        selection = self._effective_selection()
+        if not selection:
+            return
+        source = self.file_options[selection[0]]
+        for f in self.files.all_files():
+            if f != selection[0]:
+                self.file_options[f] = copy.deepcopy(source)
+        self._sync_properties()
 
     # ---- sync: file_options -> widgets -----------------------------------
     def _sync_properties(self) -> None:

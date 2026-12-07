@@ -25,10 +25,12 @@ def main(files=None) -> int:
 
     from PySide6.QtWidgets import QApplication
 
-    from .main_window import MainWindow
+    from .main_window import MainWindow, app_icon
     from .theme import apply_theme
 
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("dot.Flip")
+    app.setWindowIcon(app_icon())
     apply_theme(app)
     win = MainWindow(files if files is not None else sys.argv[1:])
     win.show()

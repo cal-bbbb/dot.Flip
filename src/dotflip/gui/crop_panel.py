@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from ..core.convert import render_svg
+from ..core.formats import format_for_path
 from .crop_geometry import anchor_box, apply_ratio, move_box, resize_box
 from .theme import ACCENT, BG, BORDER, FILL_LIGHT
 
@@ -48,13 +50,38 @@ _CURSORS = {
 }
 
 
+_PREVIEW_CACHE: dict[tuple, tuple] = {}
+_PREVIEW_CACHE_SIZE = 32
+
+
 def load_preview(path: Path | None, max_side: int = _CANVAS_MAX) -> tuple:
-    """Open ``path``, EXIF-correct it, and return (downscaled PIL image or None, true native size)."""
+    """Open ``path``, EXIF-correct it, and return (downscaled PIL image or None, true native size).
+
+    Results are cached per (path, mtime, size), so re-selecting a file doesn't decode it again.
+    """
     if path is None:
         return None, (0, 0)
     try:
-        img = Image.open(path)
-        img = ImageOps.exif_transpose(img) or img
+        key = (str(path), path.stat().st_mtime_ns, max_side)
+    except OSError:
+        return None, (0, 0)
+    hit = _PREVIEW_CACHE.pop(key, None)
+    if hit is None:
+        hit = _decode_preview(path, max_side)
+        if len(_PREVIEW_CACHE) >= _PREVIEW_CACHE_SIZE:
+            _PREVIEW_CACHE.pop(next(iter(_PREVIEW_CACHE)))
+    _PREVIEW_CACHE[key] = hit  # (re)insert as most recently used
+    return hit
+
+
+def _decode_preview(path: Path, max_side: int) -> tuple:
+    try:
+        fmt = format_for_path(path)
+        if fmt is not None and fmt.name == "svg":
+            img = render_svg(path)
+        else:
+            img = Image.open(path)
+            img = ImageOps.exif_transpose(img) or img
         native_size = img.size
         img = img.convert("RGBA" if "A" in img.mode or img.mode == "P" else "RGB")
         img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
