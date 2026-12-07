@@ -23,6 +23,7 @@ from ..core.convert import render_svg
 from ..core.formats import format_for_path
 from .crop_geometry import anchor_box, apply_ratio, move_box, resize_box
 from .theme import ACCENT, BG, BORDER, FILL_LIGHT
+from .widgets import GlyphButton
 
 _CANVAS_MAX = 1400  # longest side of the cached on-screen thumbnail (ratio math uses the true source size)
 _HANDLE = 9  # drawn handle size, px
@@ -106,7 +107,7 @@ def _parse_ratio(text: str) -> float | None:
 class CropCanvas(QWidget):
     """The image preview; shows a draggable/resizable crop box when ``interactive`` is set.
 
-    Supports zooming (Ctrl+scroll, Ctrl +/-/0, or the floating :class:`ZoomBar`) independently
+    Supports zooming (scroll wheel, the View menu, or the floating :class:`ZoomBar`) independently
     of the crop box, which stays correctly aligned since both derive from :meth:`_image_rect`.
     """
 
@@ -194,8 +195,27 @@ class CropCanvas(QWidget):
         self._set_zoom(pct / 100, anchor)
 
     def reset_zoom(self) -> None:
+        """Fit the whole image in the canvas."""
         self._zoom = 1.0
         self._pan = QPointF(0.0, 0.0)
+        self.update()
+        self.zoomChanged.emit(self._zoom)
+
+    def zoom_in(self) -> None:
+        self._set_zoom(self._zoom * _STEP_ZOOM)
+
+    def zoom_out(self) -> None:
+        self._set_zoom(self._zoom / _STEP_ZOOM)
+
+    def actual_size(self) -> None:
+        """One source pixel per screen pixel (within the zoom limits)."""
+        if self._pixmap is None or not self._native_size[0]:
+            return
+        self._zoom = 1.0
+        self._pan = QPointF(0.0, 0.0)
+        fit_width = self._image_rect().width()
+        if fit_width:
+            self._set_zoom(self._native_size[0] / self.devicePixelRatioF() / fit_width)
         self.update()
         self.zoomChanged.emit(self._zoom)
 
@@ -229,25 +249,13 @@ class CropCanvas(QWidget):
         self._position_zoom_bar()
 
     def wheelEvent(self, ev) -> None:
-        if self._pixmap is not None and ev.modifiers() & Qt.ControlModifier:
+        # The preview doesn't scroll, so the plain wheel zooms, anchored at the cursor.
+        if self._pixmap is not None and ev.angleDelta().y():
             factor = _WHEEL_ZOOM_BASE ** ev.angleDelta().y()
             self._set_zoom(self._zoom * factor, ev.position())
             ev.accept()
             return
         super().wheelEvent(ev)
-
-    def keyPressEvent(self, ev) -> None:
-        if self._pixmap is not None and ev.modifiers() & Qt.ControlModifier:
-            if ev.key() in (Qt.Key_Plus, Qt.Key_Equal):
-                self._set_zoom(self._zoom * _STEP_ZOOM)
-                return
-            if ev.key() == Qt.Key_Minus:
-                self._set_zoom(self._zoom / _STEP_ZOOM)
-                return
-            if ev.key() == Qt.Key_0:
-                self.reset_zoom()
-                return
-        super().keyPressEvent(ev)
 
     def _box_rect(self) -> QRectF:
         r = self._image_rect()
@@ -373,24 +381,20 @@ class ZoomBar(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 2, 8, 2)
         lay.setSpacing(6)
-        self.out_btn = QPushButton("−")
-        self.out_btn.setProperty("role", "plain")
-        self.out_btn.setFixedSize(20, 20)
+        self.out_btn = GlyphButton(GlyphButton.MINUS)
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(round(_MIN_ZOOM * 100), round(_MAX_ZOOM * 100))
         self.slider.setValue(100)
         self.slider.setFixedWidth(110)
-        self.in_btn = QPushButton("+")
-        self.in_btn.setProperty("role", "plain")
-        self.in_btn.setFixedSize(20, 20)
+        self.in_btn = GlyphButton(GlyphButton.PLUS)
         self.pct_label = QLabel("100%")
         self.pct_label.setFixedWidth(40)
         for w in (self.out_btn, self.slider, self.in_btn, self.pct_label):
             lay.addWidget(w)
         self.adjustSize()
 
-        self.out_btn.clicked.connect(lambda: canvas.set_zoom_percent(max(canvas.zoom_percent() / _STEP_ZOOM, _MIN_ZOOM * 100)))
-        self.in_btn.clicked.connect(lambda: canvas.set_zoom_percent(min(canvas.zoom_percent() * _STEP_ZOOM, _MAX_ZOOM * 100)))
+        self.out_btn.clicked.connect(canvas.zoom_out)
+        self.in_btn.clicked.connect(canvas.zoom_in)
         self.slider.valueChanged.connect(self._on_slider_changed)
         canvas.zoomChanged.connect(self._on_canvas_zoom_changed)
 

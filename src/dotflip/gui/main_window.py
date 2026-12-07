@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import copy
 import os
-import sys
 import threading
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
 from ..core.batch import Result, run_batch
 from ..core.convert import ConvertOptions
 from ..core.formats import WRITABLE, get_format
+from .assets import asset_dir
 from .crop_panel import CropCanvas, CropControls, load_preview
 from .file_browser import FileBrowser
 from .file_info import FileInfoPanel
@@ -42,11 +42,6 @@ class Worker(QThread):
         self.finished_all.emit(res)
 
 
-def _asset_dir() -> Path:
-    base = getattr(sys, "_MEIPASS", None)
-    return Path(base) / "assets" if base else Path(__file__).resolve().parents[3] / "assets"
-
-
 def app_icon() -> QIcon:
     """The multi-size .ico plus the large PNG, so every platform finds a usable size.
 
@@ -55,7 +50,7 @@ def app_icon() -> QIcon:
     """
     icon = QIcon()
     for name in ("DotFlip.ico", "icon.png"):
-        path = _asset_dir() / name
+        path = asset_dir() / name
         if path.exists():
             icon.addFile(str(path))
     return icon
@@ -130,6 +125,16 @@ class MainWindow(QMainWindow):
         view_menu = bar.addMenu("View")
         view_menu.addAction("List", lambda: self.files.header._group.button(0).click())
         view_menu.addAction("Media", lambda: self.files.header._group.button(1).click())
+        view_menu.addSeparator()
+        for text, keys, slot in (
+            ("Zoom In", [QKeySequence.ZoomIn, QKeySequence("Ctrl+=")], self.preview.zoom_in),
+            ("Zoom Out", [QKeySequence.ZoomOut], self.preview.zoom_out),
+            ("Fit to Screen", [QKeySequence("Ctrl+0")], self.preview.reset_zoom),
+            ("Actual Size", [QKeySequence("Ctrl+1")], self.preview.actual_size),
+        ):
+            action = view_menu.addAction(text, slot)
+            action.setShortcuts(keys)
+            self.addAction(action)  # shortcuts work with the menu closed
 
         settings_menu = bar.addMenu("Settings")
         settings_menu.addAction("Install right-click menu", self.install_menu)
