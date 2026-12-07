@@ -5,7 +5,7 @@ box in this environment's font, so a hand-drawn icon is the only reliable option
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QWidget
 
@@ -53,6 +53,34 @@ class HamburgerButton(QPushButton):
         half = 6
         for dy in (-5, 0, 5):
             p.drawLine(int(cx - half), int(cy + dy), int(cx + half), int(cy + dy))
+        p.end()
+
+
+class GlyphButton(QPushButton):
+    """A small flat button with a hand-drawn "-" or "+" (glyphs, like the hamburger, are unreliable)."""
+
+    MINUS, PLUS = "minus", "plus"
+
+    def __init__(self, kind: str, parent=None):
+        super().__init__(parent)
+        self.kind = kind
+        self.setProperty("role", "plain")
+        self.setFixedSize(22, 20)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def paintEvent(self, ev) -> None:
+        super().paintEvent(ev)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pen = QPen(QColor(TEXT if self.isEnabled() else TEXT_DIM))
+        pen.setWidthF(1.6)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        cx, cy, s = self.width() / 2, self.height() / 2, 4.5
+        p.drawLine(QPointF(cx - s, cy), QPointF(cx + s, cy))
+        if self.kind == self.PLUS:
+            p.drawLine(QPointF(cx, cy - s), QPointF(cx, cy + s))
         p.end()
 
 

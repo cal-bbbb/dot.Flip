@@ -47,10 +47,14 @@ class ResizableRoot(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(_RESIZE_MARGIN, _RESIZE_MARGIN, _RESIZE_MARGIN, _RESIZE_MARGIN)
         outer.setSpacing(0)
-        self._content = QVBoxLayout()
+        # Content sits in its own widget with an explicit arrow cursor, so the resize cursor this
+        # widget sets at the edges isn't inherited by (and left stuck on) the panels inside.
+        inner = QWidget()
+        inner.setCursor(Qt.ArrowCursor)
+        outer.addWidget(inner)
+        self._content = QVBoxLayout(inner)
         self._content.setContentsMargins(0, 0, 0, 0)
         self._content.setSpacing(0)
-        outer.addLayout(self._content)
 
     def content_layout(self) -> QVBoxLayout:
         return self._content

@@ -177,11 +177,9 @@ QComboBox::drop-down {{
     width: 20px;
 }}
 QComboBox::down-arrow {{
-    width: 0;
-    height: 0;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid {TEXT_MUTED};
+    image: url("@ASSETS@/chevron-down.svg");
+    width: 8px;
+    height: 5px;
     margin-right: 7px;
 }}
 QComboBox QAbstractItemView {{
@@ -198,18 +196,14 @@ QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
     width: 14px;
 }}
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
-    width: 0;
-    height: 0;
-    border-left: 3px solid transparent;
-    border-right: 3px solid transparent;
-    border-bottom: 4px solid {TEXT_MUTED};
+    image: url("@ASSETS@/chevron-up.svg");
+    width: 8px;
+    height: 5px;
 }}
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
-    width: 0;
-    height: 0;
-    border-left: 3px solid transparent;
-    border-right: 3px solid transparent;
-    border-top: 4px solid {TEXT_MUTED};
+    image: url("@ASSETS@/chevron-down.svg");
+    width: 8px;
+    height: 5px;
 }}
 QSpinBox::up-button:hover, QSpinBox::down-button:hover,
 QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {{
@@ -344,4 +338,6 @@ QWidget#zoomBar QLabel {{
 
 
 def apply_theme(app) -> None:
-    app.setStyleSheet(STYLESHEET)
+    from .assets import asset_dir
+
+    app.setStyleSheet(STYLESHEET.replace("@ASSETS@", asset_dir().as_posix()))
