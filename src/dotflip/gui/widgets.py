@@ -5,11 +5,11 @@ box in this environment's font, so a hand-drawn icon is the only reliable option
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QWidget
 
-from .theme import DARK_LINE, TEXT_MUTED
+from .theme import DARK_LINE, TEXT, TEXT_DIM
 
 HEADER_HEIGHT = 32  # every grey header strip (tabs, Preview, Properties, Output, File Info) shares this
 
@@ -26,7 +26,17 @@ class HamburgerButton(QPushButton):
 
     def set_menu(self, menu: QMenu) -> None:
         self._menu = menu
-        self.clicked.connect(lambda: menu.exec(self.mapToGlobal(self.rect().bottomRight())))
+        self.clicked.connect(self._show_menu)
+
+    def _show_menu(self) -> None:
+        # Right-align the menu under the button so it opens inward, not past the pane edge.
+        menu = self._menu
+        if menu is None:
+            return
+        pos = self.mapToGlobal(QPoint(self.width() - menu.sizeHint().width(), self.height()))
+        self.setDown(True)
+        menu.exec(pos)
+        self.setDown(False)
 
     def sizeHint(self) -> QSize:
         return QSize(24, 22)
@@ -35,7 +45,7 @@ class HamburgerButton(QPushButton):
         super().paintEvent(ev)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        pen = QPen(QColor(TEXT_MUTED))
+        pen = QPen(QColor(TEXT if self.isEnabled() else TEXT_DIM))
         pen.setWidth(2)
         pen.setCapStyle(Qt.RoundCap)
         p.setPen(pen)
@@ -95,6 +105,8 @@ class TabHeader(QWidget):
             btn = QPushButton(name)
             btn.setProperty("role", "tab")
             btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setFixedHeight(HEADER_HEIGHT - 1)  # full strip height, so the selected underline sits on its edge
             self._group.addButton(btn, i)
             lay.addWidget(btn)
             if i < len(tabs) - 1:

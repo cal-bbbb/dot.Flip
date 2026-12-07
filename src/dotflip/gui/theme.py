@@ -121,24 +121,28 @@ QPushButton#convertButton:disabled {{
 QPushButton[role="tab"] {{
     background: transparent;
     border: none;
+    border-bottom: 2px solid transparent;
     border-radius: 0;
-    padding: 6px 10px;
+    padding: 6px 10px 4px 10px;
     color: {TEXT_MUTED};
     font-weight: 600;
 }}
-QPushButton[role="tab"]:checked {{
-    background: transparent;
+QPushButton[role="tab"]:hover {{
+    background: {BG};
     color: {TEXT};
 }}
-QPushButton[role="tab"]:hover {{
+QPushButton[role="tab"]:checked {{
+    background: {BG};
+    border-bottom-color: {ACCENT};
     color: {TEXT};
 }}
 QPushButton[role="plain"] {{
     border: none;
+    border-radius: 3px;
     background: transparent;
 }}
-QPushButton[role="plain"]:hover {{
-    background: {BG_HEADER};
+QPushButton[role="plain"]:hover, QPushButton[role="plain"]:pressed {{
+    background: {ROW_SELECTED};
 }}
 QPushButton[role="origin-cell"] {{
     background: transparent;

@@ -55,20 +55,24 @@ def _parse_sizes(text) -> list[tuple[int, int]]:
     return sizes or [(256, 256)]
 
 
+def render_svg(src: Path, width: int | None = None, dpi: float = 96.0) -> Image.Image:
+    """Rasterize an SVG with resvg; ``width`` None renders at the SVG's intrinsic size."""
+    import resvg_py
+
+    kwargs = {"svg_path": str(src), "dpi": dpi}
+    if width:
+        kwargs["width"] = width
+    img = Image.open(io.BytesIO(bytes(resvg_py.svg_to_bytes(**kwargs))))
+    img.load()
+    return img
+
+
 def _load(src: Path, fmt: Format | None, opts: ConvertOptions) -> Image.Image:
     if fmt and fmt.name == "svg":
-        import resvg_py
-
-        kwargs = {"svg_path": str(src), "dpi": opts.svg_dpi}
-        if opts.svg_width:
-            kwargs["width"] = opts.svg_width
         try:
-            data = bytes(resvg_py.svg_to_bytes(**kwargs))
+            return render_svg(src, width=opts.svg_width, dpi=opts.svg_dpi)
         except Exception as e:
             raise ConversionError(f"Could not render SVG: {e}") from e
-        img = Image.open(io.BytesIO(data))
-        img.load()
-        return img
     try:
         return Image.open(src)
     except Exception as e:

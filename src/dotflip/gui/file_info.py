@@ -5,9 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
-from PySide6.QtWidgets import QFormLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFormLayout, QLineEdit, QMenu, QVBoxLayout, QWidget
 
 from ..core.formats import format_for_path
+from .crop_panel import load_preview
 from .widgets import divider, panel_header, section_label
 
 _GENERAL = [("name", "Name:"), ("type", "Type:"), ("author", "Author:"), ("creator", "Creator:"),
@@ -63,6 +64,12 @@ def read_metadata(path: Path) -> dict:
     except OSError:
         pass
     fmt = format_for_path(path)
+    if fmt is not None and fmt.name == "svg":
+        _, (w, h) = load_preview(path)
+        info["type"] = fmt.label
+        if w and h:
+            info["dimensions"] = f"{w} x {h} px"
+        return info
     try:
         with Image.open(path) as img:
             profile = "ICC" if img.info.get("icc_profile") else "sRGB"
@@ -108,7 +115,11 @@ class FileInfoPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        lay.addWidget(panel_header("File Info", QMenu()))
+        self._path: Path | None = None
+        menu = QMenu(self)
+        self.copy_action = menu.addAction("Copy", self._copy)
+        self.reveal_action = menu.addAction("Show in folder", self._reveal)
+        lay.addWidget(panel_header("File Info", menu))
 
         body = QWidget()
         form = QFormLayout(body)
@@ -133,6 +144,31 @@ class FileInfoPanel(QWidget):
         return w
 
     def set_path(self, path: Path | None) -> None:
+        self._path = path
         info = read_metadata(path) if path is not None else {}
         for key, field in self._fields.items():
             field.setText(info.get(key, ""))
+        self.copy_action.setEnabled(path is not None)
+        self.reveal_action.setEnabled(path is not None)
+
+    def _copy(self) -> None:
+        labels = dict(_GENERAL + _FILE_DEPENDENT)
+        lines = [f"{labels[k]} {f.text()}" for k, f in self._fields.items() if f.text()]
+        QApplication.clipboard().setText("\n".join(lines))
+
+    def _reveal(self) -> None:
+        if self._path is not None:
+            reveal_in_file_manager(self._path)
+
+
+def reveal_in_file_manager(path: Path) -> None:
+    """Open the OS file manager with ``path`` selected."""
+    import subprocess
+    import sys
+
+    if sys.platform == "win32":
+        subprocess.Popen(f'explorer /select,"{path}"')
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(path)])
+    else:
+        subprocess.Popen(["xdg-open", str(path.parent)])

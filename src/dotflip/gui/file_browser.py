@@ -1,11 +1,12 @@
 """Left-hand file list: a detail table or a media (icon) grid, switched by header tabs."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QHeaderView, QListWidget, QListWidgetItem, QMenu, QPushButton,
     QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
@@ -65,6 +66,14 @@ class FileBrowser(QWidget):
         self.add_folder_action = menu.addAction("Add folder...")
         menu.addSeparator()
         self.remove_action = menu.addAction("Remove selected")
+        # Delete (and the Mac Delete key, which Qt sees as Backspace) removes the selection from the
+        # queue. Scoped to this widget so it never fires while typing in a field elsewhere.
+        keys = [QKeySequence(QKeySequence.Delete)]
+        if sys.platform == "darwin":
+            keys.append(QKeySequence(Qt.Key_Backspace))
+        self.remove_action.setShortcuts(keys)
+        self.remove_action.setShortcutContext(Qt.WidgetWithChildrenShortcut)
+        self.addAction(self.remove_action)
         self.clear_action = menu.addAction("Clear")
         self.header.hamburger.set_menu(menu)
 
